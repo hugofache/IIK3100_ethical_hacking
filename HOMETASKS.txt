@@ -1,0 +1,94 @@
+--- HOMETASKS ---
+
+-- OSINT HOMETASK --
+EARTHBOOK:
+site:.ntnu.no filetype:xlsx, then file in metadata viewer
+
+-> creator:Ivar Ståle Ertesvåg
+
+PRESENTATION:
+site:stortinget.no filetype:DOCX, then file in metadata viewer
+
+-> creator: Steine Bjørn Arne
+-> Search: Steine Bjørn Arne email -> bjorn.steine@stortinget.no
+
+LINKEDIN HACKER:
+site:linkedin.com "penetration testing" AND "ICS" AND "SCADA" AND "OT security" AND "NTNU" AND "Norway"
+-> Person: https://www.linkedin.com/in/j%C3%B8rgenaustnes/?locale=en
+-> Jørgen
+
+BAZAAR IN BERGEN:
+site:uib.no bazaar
+-> https://nongnu.uib.no/bazaar/
+
+-- OSINT 2 --
+ROCKY:
+search on shodan: net:129.241.0.0/15 "Apache/2.4.37" "Rocky Linux"
+-> ip address: 129.241.106.95 (bergen.idi.ntnu.no)
+
+BEHIND CLOUDFLARE:
+ip history on viewdns. then whois on most recent history ip
+-> person: Tony Andren
+
+SHARING IS NOT CARING:
+search for *.no domains in zone-h for week 33 (10-16 august)
+Try each domain in nslookup and compare ip
+candidates: haversand.no, alarm24.no, ssk.no
+-> ssk.no has correct ip of 46.226.10.76
+
+FINDING ROUTES:
+anywhere you come from, last or second last hop will almost always be the same.
+traceroute to ntnu.no (129.241.160.102), 30 hops max, 60 byte packets
+ 1  setup.ubnt.com (192.168.27.1)  3.139 ms  4.214 ms  3.985 ms
+ 2  192.168.1.1 (192.168.1.1)  5.007 ms  4.808 ms  4.665 ms
+ 3  router (192.168.10.1)  6.989 ms  8.671 ms  8.354 ms
+ 4  89.151.255.178.nteb.no (89.151.255.178)  8.170 ms  8.821 ms  12.322 ms
+ 5  89.151.255.245.nteb.no (89.151.255.245)  11.945 ms  11.684 ms  11.528 ms
+ 6  trd-gw3.uninett.no (185.1.65.161)  11.391 ms  4.697 ms  5.403 ms
+ 7  ntnu-gw3.nettel.ntnu.no (128.39.70.33)  5.187 ms  5.675 ms  5.534 ms
+ 8  129.241.254.36 (129.241.254.36)  6.094 ms  5.826 ms  7.669 ms
+ 9  129.241.254.45 (129.241.254.45)  7.533 ms  7.398 ms  7.263 ms
+10  * * *
+11  * * *
+12  * dc-gsw2.nettel.ntnu.no (129.241.1.131)  4.935 ms dc-gsw2.nettel.ntnu.no (129.241.1.195)  5.504 ms
+13  * lvs160vip02.it.ntnu.no (129.241.160.102)  5.885 ms  5.749 ms
+
+-> second last hop to ntnu: dc-gsw2.nettel.ntnu.no
+
+OR (better solution)
+use tracepath.be and choose islamabad looking glass to perform traceroute to ntnu.no
+
+
+-- NETWORK 1 --
+FINDING SSH:
+ran "nmap -v -p- -sV -iL targets.txt -n --max-retries 1 --min-rate 300 --open -oG open_ports.txt" (last flags make faster and save to file)
+-> see if ssh is running on ports diff from 22
+-> port 2222 open for ssh on hosts 10.212.171.84, 10.212.175.27, 10.212.172.202, with version 6.6.1p1
+-> FLAG{3_6.6.1p1}
+
+CUPS:
+normally runs on port 631
+-> look at output previous challenge finding ssh
+-> CUPS running on 3 hosts on port 631, version 1.7
+-> FLAG{631_1.7}
+
+SMB ENUMERATION:
+previous nmap script from finding ssh shows which target have SMB open (port 445 or 139) -> all hosts have open
+-> use nmap script smb-enum-shares
+-> "for ip in $(cat targets.txt); do echo "=== Scanning $ip ==="; nmap -p 445 --script smb-enum-shares $ip; done"
+-> three machines have account used "guest" for IPC Service Samba 3.0.20-Debian
+-> FLAG{guest_Samba}
+
+RELYING ON INTERNET CHAT:
+previous nmap scrip from finding ssh shows which target have IRC (internet relay chat) open 
+-> three hosts: 10.212.171.84, 10.212.175.27, 10.212.172.202 have IRC on port 6697
+-> run irc-info nmap script on these
+-> "nmap -p 6697 --script irc-info 10.212.171.84 10.212.175.27 10.212.172.202"
+-> each of the three machines only have one user -> 3 users total
+-> FLAG{6697_3}
+
+
+
+
+
+
