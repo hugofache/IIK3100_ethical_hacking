@@ -313,7 +313,8 @@ Use union to add data from other table, but needs same amount of columns
 -> flag: CTF{uni0n_b4s3d_sqli_f0r_the_win}
 
 SSRF
-tried bruteforcing http://localhost:{port} but no success yet
+tried bruteforcing http://localhost:{port} but no success
+-> Will not finish solving it
 
 PATH TRAVERSAL
 Go up the directories to find users, then go in user directory:
