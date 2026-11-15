@@ -1,0 +1,194 @@
+--- FINAL TASKS ---
+
+-- PHP2SHELL in ntnu --
+
+Using Shodan: hostname:ntnu.no port:443 "8.5.12"
+-> see screenshot "php2shell shodan"
+
+-- CATERPILLAR --
+
+Automated Bitstream Extraction: A Python script utilizing the Pillow (PIL) library was written to iterate through all 111 PNG images, decode the uncompressed (R, G, B) pixel tuples in row-major order, extract the LSB (channel & 1) across interleaved Red, Green, and Blue channels, and reassemble every 8 consecutive bits (MSB-first) into ASCII byte streams for automated pattern matching against CTF{
+
+-> 1 (161).png contained the hidden flag string padded with null bytes (\x00).
+-> Flag: CTF{I_WILL_BE_A_Butterfly_One_Day}
+
+-- APEX API --
+
+Methodology & Reconnaissance
+
+The documentation revealed a three-tier authentication scheme (v1 legacy tokens, v2 API keys/JWT, and internal endpoints gated behind a migration flag) along with a JWKS endpoint at /.well-known/jwks.json exposing both an active (prod-key-2024) and a revoked (legacy-key-2023) RSA public key.
+
+The exposed public keys were the critical weakness: JWTs are normally signed with a private key and verified with the corresponding public key (RS256, asymmetric). However, if the server’s verification logic does not strictly pin the algorithm, an attacker can submit a token with "alg": "HS256" instead, and sign it using the public key as a shared HMAC secret. If the server’s verifier blindly uses the key associated with the token’s kid to check an HS256 signature, it ends up hashing with the public key as if it were a symmetric secret, which the attacker also has.
+
+To exploit this, the key’s n and e values were base64url-decoded, converted to an RSA public key, and serialized into PEM format matching how the server would have reconstructed it from the JWKS. This PEM string was then used as the HMAC secret to manually sign a forged JWT (header alg: HS256, payload role: admin), bypassing the need for a legitimate private key entirely.
+
+Data Extraction & Flag Retrieval
+
+The exploitation chain required four steps, each gating the next:
+
+Legacy access: A valid request to a /api/v1/* endpoint with a X-Legacy-Token header satisfied the first migration precondition.
+Algorithm confusion: The forged HS256 JWT (signed with the RSA public key as the HMAC secret) was accepted by the server as a valid role: admin token for v2 endpoints, confirming the alg-confusion vulnerability.
+Migration bypass: Sending the X-API-Migration-Complete: true header on three separate authenticated v2 requests satisfied the second migration precondition — a stateful check that trusted a client-supplied header rather than verifying genuine migration.
+Internal flag: With both preconditions met and the forged admin JWT, a request to /api/internal/flag returned the flag.
+
+Flag: CTF{4p3x_4p1_4lg0r1thm_c0nfus10n_4tt4ck}
+
+
+-- RECONSTRUCTION --
+
+Methodology & Reconnaissance
+
+The pcap was filtered to isolate discovery activity. Early frames showed the attacker host (10.0.2.15) broadcasting a sequence of ARP “Who has X?” requests sweeping sequential addresses across the local subnet (10.0.2.252–10.0.2.255, then 10.0.2.1, 10.0.2.5, 10.0.2.2), confirming host discovery was performed via ARP scanning rather than ICMP or any other method.
+
+Following host discovery, traffic to 10.0.2.5 showed a burst of TCP SYN packets sent in rapid succession to a set of non-sequential ports (53, 139, 8080, 3306, 80, 587, 143, 23, 199) with identical source port and MSS values. This probing pattern — scattered port ordering combined with the SYN-only packet structure — is the signature of an Nmap SYN scan (-sS), used to enumerate open services on the discovered host.
+
+Later in the capture, FTP traffic revealed a login attempt to 10.0.2.5. The raw packet list initially showed a garbled username and the password yrwG, but following the TCP stream (Follow → TCP Stream in Wireshark) confirmed the exact credentials and, critically, the server’s 230 Login successful response — confirming this was the specific attempt that succeeded, rather than one of several failed brute-force attempts.
+
+Data Extraction & Flag Retrieval
+
+The reconstructed sequence was: ARP sweep for host discovery → Nmap scan for service enumeration → successful FTP authentication with password yrwG. Combining the two techniques used and the recovered password per the flag format yielded the flag.
+
+Flag: CTF{ARP.Nmap.yrwG}
+
+
+-- SHADOW DNS --
+
+;; State Transitions
+
+2026-11-15T17:02:35.905043+00:00
+Discovery Mode → Correlation Mode
+Reverse DNS enumeration detected (PTR query to in-addr.arpa)
+
+2026-11-15T17:13:53.806605+00:00
+Correlation Mode → Authoritative Mode
+Cross-zone SOA serial correlation completed
+
+
+;; Query History (16 queries) - Current: Authoritative Mode
+
+2026-11-15T17:16:39.266149+00:00
+TXT
+flag
+shadowcorp.io
+ ✓
+
+2026-11-15T17:16:21.827417+00:00
+TXT
+secure
+internal.shadowcorp.local
+ ✓
+
+2026-11-15T17:16:05.876683+00:00
+TXT
+auth.node
+shadowcorp.io
+ ✓
+
+2026-11-15T17:13:53.806575+00:00
+SOA
+@
+30.20.10.in-addr.arpa
+ ✗
+
+2026-11-15T17:13:42.534384+00:00
+SOA
+@
+shadowcorp.io
+ ✗
+
+2026-11-15T17:09:42.961914+00:00
+TXT
+secure
+internal.shadowcorp.local
+ ✗
+
+2026-11-15T17:09:21.597665+00:00
+A
+gateway
+shadowcorp.io
+ ✗
+
+2026-11-15T17:09:13.420388+00:00
+TXT
+dns
+shadowcorp.io
+ ✗
+
+2026-11-15T17:09:08.058971+00:00
+TXT
+correlation
+shadowcorp.io
+ ✓
+
+2026-11-15T17:08:54.227292+00:00
+A
+flag
+shadowcorp.io
+ ✓
+
+2026-11-15T17:08:36.974756+00:00
+TXT
+flag
+shadowcorp.io
+ ✗
+
+2026-11-15T17:07:47.558451+00:00
+TXT
+auth.node
+shadowcorp.io
+ ✓
+
+2026-11-15T17:06:07.011201+00:00
+PTR
+50
+30.20.10.in-addr.arpa
+ ✓
+
+2026-11-15T17:06:01.809463+00:00
+PTR
+40
+30.20.10.in-addr.arpa
+ ✓
+
+2026-11-15T17:05:36.859131+00:00
+PTR
+2
+30.20.10.in-addr.arpa
+ ✓
+
+2026-11-15T17:02:35.905013+00:00
+PTR
+1
+30.20.10.in-addr.arpa
+ ✓
+
+-> auth.node.shadowcorp.io.                      300      IN  TXT      "Fragment-1: CTF{dns_1nfr4s"
+-> secure.internal.shadowcorp.local.             300      IN  TXT      "Fragment-2: tructur3_4n4ly"
+-> flag.shadowcorp.io.                           60       IN  TXT      "Fragment-3: s1s_m4st3ry}"
+
+-> a reverse PTR query moves the server into Correlation Mode, and cross-zone SOA queries unlock the fragments.
+-> CTF{dns_1nfr4structur3_4n4lys1s_m4st3ry}
+
+
+-- QUERYTRACE --
+Opened the schema explorer and checked "dynamic_evidence" table. Did nothing else
+-> dynamic_evidence
+id
+INTEGER
+key
+TEXT
+value
+TEXT
+collected_at
+TEXT
+source
+TEXT
+analyst
+TEXT
+Sample Data (3 rows)
+automated_system	2026-11-15 12:44:46	1	analysis_6147501526980055095	trigger_correlation	CTF{d3c3pt1v3_d4t4b4s3_4n4lys1s_m4st3ry}
+
+-> Flag: CTF{d3c3pt1v3_d4t4b4s3_4n4lys1s_m4st3ry}
+
+
+
